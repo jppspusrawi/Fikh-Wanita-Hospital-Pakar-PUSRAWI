@@ -157,6 +157,11 @@ footer{padding:30px 16px 34px;font-size:.78rem;line-height:1.7}
 .pb .l1 i{height:22px;opacity:.55}.pb .l2 i{height:44px;opacity:.8}.pb .l3 i{height:66px}
 .pb .o i{background:linear-gradient(180deg,#ff8a3d,#e8581c)}
 .pb b{display:block;color:var(--navy);font-size:.78rem}
+
+.cg .c{flex-direction:column;gap:1px;line-height:1.05}
+.cg .c span{font-size:.88rem;font-weight:700}
+.cg .c em{font-style:normal;font-size:.5rem;font-weight:700;letter-spacing:.2px;opacity:.78}
+.cg .c.ov em{opacity:1}
 .view{display:none}.view.on{display:block}
 </style>
 </head>
@@ -536,7 +541,7 @@ function monthsHTML(first,last,cellFn){
     for(let d=1;d<=dim;d++){
       const di=Math.floor(Date.UTC(y,m,d)/MS_DAY);
       const c=cellFn(di)||{};
-      out+='<div class="c'+(c.cls?' '+c.cls:'')+(di===today?' today':'')+'"'+(c.style?' style="'+c.style+'"':'')+(c.title?' title="'+c.title+'"':'')+(c.mk?' data-mk="'+c.mk+'"':'')+'>'+d+'</div>';
+      out+='<div class="c'+(c.cls?' '+c.cls:'')+(di===today?' today':'')+'"'+(c.style?' style="'+c.style+'"':'')+(c.title?' title="'+c.title+'"':'')+(c.mk?' data-mk="'+c.mk+'"':'')+'><span>'+d+'</span>'+(c.lbl?'<em>'+c.lbl+'</em>':'')+'</div>';
     }
     out+='</div></div>';
     m++;if(m>11){m=0;y++;}n++;
@@ -544,13 +549,16 @@ function monthsHTML(first,last,cellFn){
   return out;
 }
 const COL={haid:'#f6b8c6',nifas:'#cdb9f3',istihadah:'#bcd0ea',tunda:'#f3dc9b'};
-function bloodCell(segs,marks,di){
-  const d0=di*MS_DAY,d1=d0+MS_DAY,ov=[];
-  segs.forEach(s=>{const a=Math.max(s.from,d0),b=Math.min(s.to,d1);if(b>a)ov.push({t:s.type,a:(a-d0)/MS_DAY*100,b:(b-d0)/MS_DAY*100});});
+const SHORT={haid:'Haid',nifas:'Nifas',istihadah:'Istih.',tunda:'?'};
+function bloodCell(segs,marks,di,first,last){
+  const d0=di*MS_DAY,d1=d0+MS_DAY,ov=[],cov={};
+  segs.forEach(s=>{const a=Math.max(s.from,d0),b=Math.min(s.to,d1);if(b>a){ov.push({t:s.type,a:(a-d0)/MS_DAY*100,b:(b-d0)/MS_DAY*100});cov[s.type]=(cov[s.type]||0)+(b-a);}});
   ov.sort((x,y)=>x.a-y.a);
   const out={};
   if(marks[di]){out.cls='mk';out.mk=marks[di];out.title='Hari ke-'+marks[di];}
-  if(!ov.length) return out;
+  if(!ov.length){ if(di>=first&&di<=last) out.lbl='Suci'; return out; }
+  const dom=Object.keys(cov).sort((x,y)=>cov[y]-cov[x])[0];
+  out.lbl=SHORT[dom];
   if(ov.length===1&&ov[0].b-ov[0].a>=95){out.style='background:'+COL[ov[0].t];return out;}
   const st=[];let pos=0;
   ov.forEach(o=>{if(o.a>pos){st.push('transparent '+pos.toFixed(0)+'%','transparent '+o.a.toFixed(0)+'%');}st.push(COL[o.t]+' '+o.a.toFixed(0)+'%',COL[o.t]+' '+o.b.toFixed(0)+'%');pos=o.b;});
@@ -567,7 +575,7 @@ function calBlood(segs,marks){
   let lg='<div class="lg">'+types.map(t=>'<span><i style="background:'+COL[t]+'"></i>'+LGN[t]+'</span>').join('');
   if(Object.keys(marks).length) lg+='<span><i style="box-shadow:inset 0 0 0 2px var(--gold);background:#f1f4fb"></i>Hari ke-40 / ke-60 nifas</span>';
   lg+='<span><i style="outline:2px solid var(--navy);background:#f1f4fb"></i>Hari ini</span></div>';
-  return monthsHTML(first,last,di=>bloodCell(segs,marks,di))+lg;
+  return monthsHTML(first,last,di=>bloodCell(segs,marks,di,first,last))+lg+'<div class="note">"Suci" bermaksud tiada darah pada hari itu.</div>';
 }
 
 (function(){const f=document.querySelector('.flogo'),l=document.querySelector('.brandbar img');if(f&&l)f.src=l.src;})();
@@ -630,11 +638,11 @@ $('s_go').onclick=()=>{
   const first=dIdx(lmp), last=dIdx(addDays(cs[2].periodStart,len-1));
   h+=monthsHTML(first,last,di=>{
     const t=map[di];
-    if(t==='haid') return {style:'background:#f6b8c6',title:'Haid'};
-    if(t==='pred') return {cls:'pred',style:'background:#fbdce3',title:'Haid dijangka'};
-    if(t==='fert') return {style:'background:#ffe3a3',title:'Tempoh subur'};
-    if(t==='ov') return {cls:'ov',title:'Ovulasi'};
-    return {};
+    if(t==='haid') return {style:'background:#f6b8c6',title:'Haid',lbl:'Haid'};
+    if(t==='pred') return {cls:'pred',style:'background:#fbdce3',title:'Haid dijangka',lbl:'Haid'};
+    if(t==='fert') return {style:'background:#ffe3a3',title:'Tempoh subur',lbl:'Subur'};
+    if(t==='ov') return {cls:'ov',title:'Ovulasi',lbl:'Ovulasi'};
+    return (di>=first&&di<=last)?{lbl:'Suci'}:{};
   });
   h+='<div class="lg"><span><i style="background:#f6b8c6"></i>Haid (rekod)</span><span><i style="background:#fbdce3;border:1.5px dashed #e58fa3"></i>Haid dijangka</span><span><i style="background:#ffe3a3"></i>Tempoh subur</span><span><i style="background:#ffb020;border-radius:50%"></i>Ovulasi</span><span><i style="outline:2px solid var(--navy);background:#f1f4fb"></i>Hari ini</span></div>';
   h+='<h3>Kitaran Akan Datang</h3>';
@@ -684,17 +692,17 @@ $('o_go').onclick=()=>{
     put(x.ov,'ov');
     if(irr){const a=addDays(x.st,mn-18),b=addDays(x.st,mx-11);for(let t=a;t<=b;t=addDays(t,1)) put(t,'rng');}
   });
-  const first=dIdx(lmp), last=dIdx(addDays(cs[1].ps,3));
+  const first=dIdx(lmp), last=dIdx(addDays(cs[1].ps,3)), lastL=dIdx(cs[2].ps)-1;
   h+=monthsHTML(first,last,di=>{
     const t=map[di];
-    if(t==='haid') return {style:'background:#f6b8c6',title:'Haid'};
-    if(t==='rng') return {style:'background:#fff1cc',title:'Julat subur (tidak teratur)'};
-    if(t==='fert') return {style:'background:#ffe3a3',title:'Tempoh subur'};
-    if(t==='core') return {style:'background:#ffcf6b',title:'Paling subur'};
-    if(t==='ov') return {cls:'ov',title:'Ovulasi'};
-    return {};
+    if(t==='haid') return {style:'background:#f6b8c6',title:'Haid',lbl:'Haid'};
+    if(t==='rng') return {style:'background:#fff1cc',title:'Julat subur (tidak teratur)',lbl:'Subur?'};
+    if(t==='fert') return {style:'background:#ffe3a3',title:'Tempoh subur',lbl:'Subur'};
+    if(t==='core') return {style:'background:#ffcf6b',title:'Paling subur',lbl:'Subur'};
+    if(t==='ov') return {cls:'ov',title:'Ovulasi',lbl:'Ovulasi'};
+    return (di>=first&&di<=lastL)?{lbl:'Suci'}:{};
   });
-  h+='<div class="lg"><span><i style="background:#f6b8c6"></i>Haid</span><span><i style="background:#ffe3a3"></i>Tempoh subur</span><span><i style="background:#ffcf6b"></i>Paling subur</span><span><i style="background:#ffb020;border-radius:50%"></i>Ovulasi</span>'+(irr?'<span><i style="background:#fff1cc"></i>Julat tidak teratur</span>':'')+'<span><i style="outline:2px solid var(--navy);background:#f1f4fb"></i>Hari ini</span></div>';
+  h+='<div class="lg"><span><i style="background:#f6b8c6"></i>Haid</span><span><i style="background:#ffe3a3"></i>Tempoh subur</span><span><i style="background:#ffcf6b"></i>Paling subur</span><span><i style="background:#ffb020;border-radius:50%"></i>Ovulasi</span>'+(irr?'<span><i style="background:#fff1cc"></i>Julat tidak teratur</span>':'')+'<span><i style="outline:2px solid var(--navy);background:#f1f4fb"></i>Hari ini</span></div><div class="note">"Suci" bermaksud tiada haid pada hari itu.</div>';
   if(cyc<24||cyc>35) h+='<div class="box">Kitaran '+cyc+' hari agak luar kebiasaan (24–35). Anggaran kurang tepat; rujuk doktor jika berterusan.</div>';
   h+='<div class="box">Jika telah mencuba hamil 12 bulan (6 bulan jika umur 35 tahun ke atas) tanpa hasil, atau kitaran sangat tidak teratur, rujuk doktor O&amp;G.</div>';
   show('o_res',h);
